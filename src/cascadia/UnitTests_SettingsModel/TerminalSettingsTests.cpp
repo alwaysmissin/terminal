@@ -50,6 +50,8 @@ namespace SettingsModelUnitTests
         TEST_METHOD(NormalizeCommandLine);
         TEST_METHOD(GetProfileForArgsWithCommandline);
         TEST_METHOD(MakeSettingsForProfile);
+        TEST_METHOD(DragDropRulesLayeringAndSerialization);
+        TEST_METHOD(RejectMalformedDragDropRules);
         TEST_METHOD(MakeSettingsForDefaultProfileThatDoesntExist);
         TEST_METHOD(TestLayerProfileOnColorScheme);
         TEST_METHOD(TestCommandlineToTitlePromotion);
@@ -666,6 +668,85 @@ namespace SettingsModelUnitTests
         catch (...)
         {
             VERIFY_IS_TRUE(false, L"This call to CreateWithNewTerminalArgs should succeed");
+        }
+    }
+
+    void TerminalSettingsTests::DragDropRulesLayeringAndSerialization()
+    {
+        static constexpr std::string_view settingsString{ R"({
+            "dragDropRules": [
+                { "pattern": "^/mnt/r/", "replacement": "/global/" },
+                { "pattern": "^remove$", "replacement": "" }
+            ],
+            "profiles": {
+                "defaults": {
+                    "dragDropRules": [
+                        { "source": "path", "pattern": "^/mnt/r/", "replacement": "/default/" }
+                    ]
+                },
+                "list": [
+                    { "name": "Inherited" },
+                    { "name": "Overridden", "dragDropRules": [
+                        { "source": "text", "pattern": "^file: (.+)$", "replacement": "/mnt/d/Download/$1", "output": "path" }
+                    ] },
+                    { "name": "Empty", "dragDropRules": [] }
+                ]
+            }
+        })" };
+
+        const auto verifyRules = [](const std::string_view json) {
+            const auto settings = winrt::make_self<implementation::CascadiaSettings>(json);
+            const auto profiles = settings->ActiveProfiles();
+            VERIFY_ARE_EQUAL(3u, profiles.Size());
+            const auto buildRules = [&](const uint32_t index) {
+                const auto paneSettings = TerminalSettings::CreateWithProfile(*settings, settings->WindowSettingsDefaults(), profiles.GetAt(index));
+                return paneSettings.DefaultSettings()->DragDropRules();
+            };
+
+            const auto inherited = buildRules(0);
+            VERIFY_ARE_EQUAL(3u, inherited.Size());
+            VERIFY_ARE_EQUAL(DragDropRuleSource::Path, inherited.GetAt(0).Source);
+            VERIFY_ARE_EQUAL(L"/default/", inherited.GetAt(0).Replacement);
+            VERIFY_ARE_EQUAL(L"/global/", inherited.GetAt(1).Replacement);
+
+            const auto overridden = buildRules(1);
+            VERIFY_ARE_EQUAL(3u, overridden.Size());
+            VERIFY_ARE_EQUAL(DragDropRuleSource::Text, overridden.GetAt(0).Source);
+            VERIFY_ARE_EQUAL(DragDropRuleOutput::Path, overridden.GetAt(0).Output);
+            VERIFY_ARE_EQUAL(L"/mnt/d/Download/$1", overridden.GetAt(0).Replacement);
+            VERIFY_ARE_EQUAL(L"/global/", overridden.GetAt(1).Replacement);
+
+            const auto fallback = buildRules(2);
+            VERIFY_ARE_EQUAL(2u, fallback.Size());
+            VERIFY_ARE_EQUAL(L"/global/", fallback.GetAt(0).Replacement);
+            VERIFY_ARE_EQUAL(DragDropRuleSource::Any, fallback.GetAt(0).Source);
+            VERIFY_ARE_EQUAL(DragDropRuleOutput::SameAsInput, fallback.GetAt(0).Output);
+            VERIFY_ARE_EQUAL(winrt::hstring{}, fallback.GetAt(1).Replacement);
+
+            return settings->ToJson();
+        };
+
+        const auto serialized = verifyRules(settingsString);
+        VERIFY_IS_TRUE(serialized["dragDropRules"][1u]["replacement"].isString());
+        verifyRules(Json::writeString(Json::StreamWriterBuilder{}, serialized));
+    }
+
+    void TerminalSettingsTests::RejectMalformedDragDropRules()
+    {
+        static constexpr std::string_view invalidRules[] = {
+            R"({"pattern":"x","replacement":"y"})",
+            R"([false])",
+            R"([{"pattern":false,"replacement":"y"}])",
+            R"([{"pattern":"x"}])",
+            R"([{"pattern":"x","replacement":null}])",
+            R"([{"pattern":"x","replacement":"y","source":"link"}])",
+            R"([{"pattern":"x","replacement":"y","output":"any"}])",
+        };
+
+        for (const auto rule : invalidRules)
+        {
+            const auto json = fmt::format(R"({{"dragDropRules":{},"profiles":[{{"name":"profile"}}]}})", rule);
+            VERIFY_THROWS(winrt::make_self<implementation::CascadiaSettings>(json), implementation::SettingsTypedDeserializationException);
         }
     }
 

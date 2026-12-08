@@ -29,6 +29,28 @@ namespace Microsoft.Terminal.Control
         MinGW,
     };
 
+    enum DragDropRuleSource
+    {
+        Any = 0,
+        Path,
+        Text,
+    };
+
+    enum DragDropRuleOutput
+    {
+        SameAsInput = 0,
+        Path,
+        Text,
+    };
+
+    struct DragDropRule
+    {
+        String Pattern;
+        String Replacement;
+        DragDropRuleSource Source;
+        DragDropRuleOutput Output;
+    };
+
     // Class Description:
     // TerminalSettings encapsulates all settings that control the
     //      TermControl's behavior. In these settings there is both the entirety
@@ -78,6 +100,7 @@ namespace Microsoft.Terminal.Control
 
         PathTranslationStyle PathTranslationStyle { get; };
         String DragDropDelimiter { get; };
+        Windows.Foundation.Collections.IVectorView<DragDropRule> DragDropRules { get; };
 
         // NOTE! When adding something here, make sure to update ControlProperties.h too!
     };

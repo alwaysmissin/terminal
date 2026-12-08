@@ -7,6 +7,7 @@
 #include "../../types/inc/Utils.hpp"
 #include "JsonUtils.h"
 #include "KeyChordSerialization.h"
+#include "TerminalSettingsSerializationHelpers.h"
 
 #include "GlobalAppSettings.g.cpp"
 

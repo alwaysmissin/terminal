@@ -2407,6 +2407,29 @@
       ],
       "type": "object"
     },
+    "DragDropRule": {
+      "type": "object",
+      "required": ["pattern", "replacement"],
+      "properties": {
+        "source": {
+          "description": "Selects whether to match a file path, plain text, or either. File paths are matched after path translation.",
+          "enum": ["path", "text", "any"],
+          "default": "any"
+        },
+        "pattern": {
+          "description": "The ICU regular expression to match against the dropped item.",
+          "type": "string"
+        },
+        "replacement": {
+          "description": "The ICU replacement text, with references such as $1 for captured groups.",
+          "type": "string"
+        },
+        "output": {
+          "description": "Formats the result as a path or plain text. If omitted, the format follows the dropped item's type.",
+          "enum": ["path", "text"]
+        }
+      }
+    },
     "Globals": {
       "additionalProperties": true,
       "description": "Properties that affect the entire window, regardless of the profile settings.",
@@ -2550,6 +2573,13 @@
             "$ref": "#/$defs/DynamicProfileSource"
           },
           "type": "array"
+        },
+        "dragDropRules": {
+          "description": "Ordered fallback rules for file and text drops. The first matching rule applies when no profile rule matches.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DragDropRule"
+          }
         },
         "safeUriSchemes": {
           "description": "Specifies a list of URI schemes that are considered safe. No confirmation will be required to open URIs with these schemes.",
@@ -3337,6 +3367,13 @@
           "default": " ",
           "description": "The delimiter used when dropping multiple files onto the terminal.",
           "type": "string"
+        },
+        "dragDropRules": {
+          "description": "Ordered rules for file and text drops onto this profile. The first matching profile rule takes priority over global rules.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DragDropRule"
+          }
         }
       }
     },

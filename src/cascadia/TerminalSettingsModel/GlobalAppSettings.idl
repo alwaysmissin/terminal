@@ -68,6 +68,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, AllowHeadless);
         INHERITABLE_SETTING(Boolean, EnableColorSelection);
         INHERITABLE_SETTING(Boolean, EnableTabDragDrop);
+        INHERITABLE_SETTING(Windows.Foundation.Collections.IVectorView<Microsoft.Terminal.Control.DragDropRule>, DragDropRules);
         INHERITABLE_SETTING(ConfirmOnClose, ConfirmOnClose);
 
         // ---- Color schemes ----

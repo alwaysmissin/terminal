@@ -874,6 +874,122 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::PathTranslationStyle)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::DragDropRuleSource)
+{
+    JSON_MAPPINGS(3) = {
+        pair_type{ "any", ValueType::Any },
+        pair_type{ "path", ValueType::Path },
+        pair_type{ "text", ValueType::Text },
+    };
+};
+
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::DragDropRuleOutput)
+{
+    JSON_MAPPINGS(2) = {
+        pair_type{ "path", ValueType::Path },
+        pair_type{ "text", ValueType::Text },
+    };
+};
+
+template<>
+struct ::Microsoft::Terminal::Settings::Model::JsonUtils::ConversionTrait<winrt::Microsoft::Terminal::Control::DragDropRule>
+{
+    using Rule = winrt::Microsoft::Terminal::Control::DragDropRule;
+    using Source = winrt::Microsoft::Terminal::Control::DragDropRuleSource;
+    using Output = winrt::Microsoft::Terminal::Control::DragDropRuleOutput;
+
+    Rule FromJson(const Json::Value& json) const
+    {
+        return {
+            _RequiredString(json, "pattern"),
+            _RequiredString(json, "replacement"),
+            GetValueForKey<Source>(json, "source"),
+            GetValueForKey<Output>(json, "output"),
+        };
+    }
+
+    bool CanConvert(const Json::Value& json) const
+    {
+        return json.isObject();
+    }
+
+    Json::Value ToJson(const Rule& rule) const
+    {
+        Json::Value json{ Json::objectValue };
+        json["pattern"] = til::u16u8(rule.Pattern);
+        json["replacement"] = til::u16u8(rule.Replacement);
+        if (rule.Source != Source::Any)
+        {
+            SetValueForKey(json, "source", rule.Source);
+        }
+        if (rule.Output != Output::SameAsInput)
+        {
+            SetValueForKey(json, "output", rule.Output);
+        }
+        return json;
+    }
+
+    std::string TypeDescription() const
+    {
+        return "drag and drop rule object";
+    }
+
+private:
+    static winrt::hstring _RequiredString(const Json::Value& json, const std::string_view key)
+    {
+        std::wstring value;
+        if (!GetValueForKey(json, key, value))
+        {
+            DeserializationError error{ json };
+            error.SetKey(key);
+            error.expectedType = "string";
+            throw error;
+        }
+        return winrt::hstring{ value };
+    }
+};
+
+template<>
+struct ::Microsoft::Terminal::Settings::Model::JsonUtils::ConversionTrait<winrt::Windows::Foundation::Collections::IVectorView<winrt::Microsoft::Terminal::Control::DragDropRule>>
+{
+    using Rule = winrt::Microsoft::Terminal::Control::DragDropRule;
+    using RuleList = winrt::Windows::Foundation::Collections::IVectorView<Rule>;
+
+    RuleList FromJson(const Json::Value& json) const
+    {
+        std::vector<Rule> rules;
+        rules.reserve(json.size());
+        for (const auto& item : json)
+        {
+            rules.push_back(GetValue<Rule>(item));
+        }
+        return winrt::single_threaded_vector(std::move(rules)).GetView();
+    }
+
+    bool CanConvert(const Json::Value& json) const
+    {
+        return json.isArray();
+    }
+
+    Json::Value ToJson(const RuleList& rules) const
+    {
+        Json::Value json{ Json::arrayValue };
+        if (rules)
+        {
+            for (const auto& rule : rules)
+            {
+                json.append(ConversionTrait<Rule>{}.ToJson(rule));
+            }
+        }
+        return json;
+    }
+
+    std::string TypeDescription() const
+    {
+        return "array of drag and drop rules";
+    }
+};
+
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::WarnAboutMultiLinePaste)
 {
     JSON_MAPPINGS(3) = {

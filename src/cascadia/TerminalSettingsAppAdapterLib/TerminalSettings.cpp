@@ -59,6 +59,22 @@ namespace winrt::Microsoft::Terminal::Settings
         settings->_ApplyWindowSettings(windowSettings);
         settings->_ApplyAppearanceSettings(profile.DefaultAppearance(), globals.ColorSchemes(), globals.CurrentTheme(windowSettings));
 
+        std::vector<Control::DragDropRule> dragDropRules;
+        for (const auto& rules : { profile.DragDropRules(), globals.DragDropRules() })
+        {
+            if (rules)
+            {
+                for (const auto& rule : rules)
+                {
+                    dragDropRules.push_back(rule);
+                }
+            }
+        }
+        if (!dragDropRules.empty())
+        {
+            settings->_DragDropRules = winrt::single_threaded_vector(std::move(dragDropRules)).GetView();
+        }
+
         return settings;
     }
 

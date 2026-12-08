@@ -28,7 +28,8 @@ Author(s):
     X(winrt::Windows::Foundation::Collections::IVector<winrt::hstring>, DisabledProfileSources, "disabledProfileSources", nullptr) \
     X(bool, AllowHeadless, "compatibility.allowHeadless", false)                                                                   \
     X(bool, EnableColorSelection, "experimental.enableColorSelection", false)                                                      \
-    X(bool, EnableTabDragDrop, "enableTabDragDrop", true)
+    X(bool, EnableTabDragDrop, "enableTabDragDrop", true)                                                                             \
+    X(winrt::Windows::Foundation::Collections::IVectorView<Microsoft::Terminal::Control::DragDropRule>, DragDropRules, "dragDropRules", nullptr)
 
 // Settings that are per-window (may vary by window name in the future)
 #define MTSM_WINDOW_SETTINGS(X)                                                                                                                                                                       \
@@ -124,7 +125,8 @@ Author(s):
     X(bool, AllowOscNotifications, "compatibility.allowOSC777", false)                                                                                         \
     X(bool, AllowKeypadMode, "compatibility.allowDECNKM", false)                                                                                               \
     X(hstring, DragDropDelimiter, "dragDropDelimiter", L" ")                                                                                                   \
-    X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None)
+    X(Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle, "pathTranslationStyle", Microsoft::Terminal::Control::PathTranslationStyle::None) \
+    X(winrt::Windows::Foundation::Collections::IVectorView<Microsoft::Terminal::Control::DragDropRule>, DragDropRules, "dragDropRules", nullptr)
 
 // Intentionally omitted Profile settings:
 // * Name

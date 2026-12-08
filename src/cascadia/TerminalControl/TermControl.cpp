@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 #include "pch.h"
+#include "DragDropFormatting.h"
 #include "TermControl.h"
 
 #include <DefaultSettings.h>
@@ -90,72 +91,6 @@ static Microsoft::Console::TSF::Handle& GetTSFHandle()
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
-    static void _translatePathInPlace(std::wstring& fullPath, PathTranslationStyle translationStyle)
-    {
-        static constexpr wil::zwstring_view s_pathPrefixes[] = {
-            {},
-            /* WSL */ L"/mnt/",
-            /* Cygwin */ L"/cygdrive/",
-            /* MSYS2 */ L"/",
-            /* MinGW */ {},
-        };
-        static constexpr wil::zwstring_view sSingleQuoteEscape = L"'\\''";
-        static constexpr auto cchSingleQuoteEscape = sSingleQuoteEscape.size();
-
-        if (translationStyle == PathTranslationStyle::None)
-        {
-            return;
-        }
-
-        // All of the other path translation modes current result in /-delimited paths
-        std::replace(fullPath.begin(), fullPath.end(), L'\\', L'/');
-
-        // Escape single quotes, assuming translated paths are always quoted by a pair of single quotes.
-        size_t pos = 0;
-        while ((pos = fullPath.find(L'\'', pos)) != std::wstring::npos)
-        {
-            // ' -> '\'' (for POSIX shell)
-            fullPath.replace(pos, 1, sSingleQuoteEscape);
-            // Arithmetic overflow cannot occur here.
-            pos += cchSingleQuoteEscape;
-        }
-
-        if (translationStyle == PathTranslationStyle::MinGW)
-        {
-            return;
-        }
-
-        if (fullPath.size() >= 2 && fullPath.at(1) == L':')
-        {
-            // C:/foo/bar -> Cc/foo/bar
-            fullPath.at(1) = til::tolower_ascii(fullPath.at(0));
-            // Cc/foo/bar -> [PREFIX]c/foo/bar
-            fullPath.replace(0, 1, s_pathPrefixes[static_cast<int>(translationStyle)]);
-        }
-        else if (translationStyle == PathTranslationStyle::WSL)
-        {
-            // Stripping the UNC name and distribution prefix only applies to WSL.
-            static constexpr std::wstring_view wslPathPrefixes[] = { L"//wsl.localhost/", L"//wsl$/" };
-            for (auto prefix : wslPathPrefixes)
-            {
-                if (til::starts_with(fullPath, prefix))
-                {
-                    if (const auto idx = fullPath.find(L'/', prefix.size()); idx != std::wstring::npos)
-                    {
-                        // //wsl.localhost/Ubuntu-18.04/foo/bar -> /foo/bar
-                        fullPath.erase(0, idx);
-                    }
-                    else
-                    {
-                        // //wsl.localhost/Ubuntu-18.04 -> /
-                        fullPath = L"/";
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
     TsfDataProvider::TsfDataProvider(TermControl* termControl) noexcept :
         _termControl{ termControl }
     {
@@ -2982,12 +2917,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Method Description:
-    // - Async handler for the "Drop" event. If a file was dropped onto our
-    //   root, we'll try to get the path of the file dropped onto us, and write
-    //   the full path of the file to our terminal connection. Like conhost, if
-    //   the path contains a space, we'll wrap the path in quotes.
-    // - Unlike conhost, if multiple files are dropped onto the terminal, we'll
-    //   write all the paths to the terminal, separated by the configured delimiter.
+    // - Async handler for the "Drop" event. Applies the pane's drop rules to files
+    //   and text before writing them to the terminal connection. Multiple file
+    //   paths are separated by the configured delimiter.
     // Arguments:
     // - e: The DragEventArgs from the Drop event
     // Return Value:
@@ -3038,7 +2970,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 auto text{ co_await e.DataView().GetTextAsync() };
                 if (const auto strong = weak.get())
                 {
-                    WriteInputString(text, WriteInputStringType::Clipboard);
+                    if (const auto formatted = FormatDroppedText(text, _core->Settings()))
+                    {
+                        WriteInputString(winrt::hstring{ *formatted }, WriteInputStringType::Clipboard);
+                    }
                 }
             }
             CATCH_LOG();
@@ -3107,36 +3042,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     co_return;
                 }
 
-                std::wstring allPathsString;
-                const auto delimiter{ _core->Settings().DragDropDelimiter() };
-                for (auto& fullPath : fullPaths)
+                if (const auto formatted = FormatDroppedPaths(std::move(fullPaths), _core->Settings()))
                 {
-                    // Join the paths with the delimiter
-                    if (!allPathsString.empty())
-                    {
-                        allPathsString += delimiter;
-                    }
-
-                    const auto translationStyle{ _core->Settings().PathTranslationStyle() };
-                    _translatePathInPlace(fullPath, translationStyle);
-
-                    // All translated paths get quotes, and all strings spaces get quotes; all translated paths get single quotes
-                    const auto quotesNeeded = translationStyle != PathTranslationStyle::None || fullPath.find(L' ') != std::wstring::npos;
-                    const auto quotesChar = translationStyle != PathTranslationStyle::None ? L'\'' : L'"';
-
-                    // Append fullPath and also wrap it in quotes if needed
-                    if (quotesNeeded)
-                    {
-                        allPathsString.push_back(quotesChar);
-                    }
-                    allPathsString.append(fullPath);
-                    if (quotesNeeded)
-                    {
-                        allPathsString.push_back(quotesChar);
-                    }
+                    WriteInputString(winrt::hstring{ *formatted }, WriteInputStringType::Clipboard);
                 }
-
-                WriteInputString(winrt::hstring{ allPathsString }, WriteInputStringType::Clipboard);
             }
         }
     }
