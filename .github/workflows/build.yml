@@ -29,6 +29,7 @@ jobs:
     runs-on: windows-2025-vs2026
     name: Build ${{ matrix.arch }}
     strategy:
+      fail-fast: false
       matrix:
         arch: [x86, x64, arm64, Any CPU]
     env:
@@ -74,8 +75,17 @@ jobs:
             /p:OpenConsoleCleanPCH=true `
             /p:OpenConsoleBuildUnsignedPackage=true `
             /clp:Verbosity=Minimal `
+            '/flp1:LogFile=msbuild-errors.log;ErrorsOnly;NoSummary;Encoding=UTF-8' `
             /m `
             /bl:msbuild.binlog
+          $buildExitCode = $LASTEXITCODE
+          if ($buildExitCode -ne 0 -and (Test-Path -LiteralPath msbuild-errors.log)) {
+            Get-Content -LiteralPath msbuild-errors.log |
+              Where-Object { $_ -match '\berror(?: [A-Z]+\d+)?:' } |
+              Select-Object -Unique -First 10 |
+              ForEach-Object { Write-Output ('::error::' + $_.Trim().Replace('%', '%25')) }
+          }
+          exit $buildExitCode
         name: Build
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
