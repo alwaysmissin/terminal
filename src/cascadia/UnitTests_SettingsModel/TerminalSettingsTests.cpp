@@ -687,7 +687,7 @@ namespace SettingsModelUnitTests
                 "list": [
                     { "name": "Inherited" },
                     { "name": "Overridden", "dragDropRules": [
-                        { "source": "text", "pattern": "^file: (.+)$", "replacement": "/mnt/d/Download/$1", "output": "path" }
+                        { "source": "text", "pattern": "^file: (.+)$", "replacement": "/mnt/d/Download/${date:yyyy-MM}/$1", "output": "path" }
                     ] },
                     { "name": "Empty", "dragDropRules": [] }
                 ]
@@ -713,7 +713,7 @@ namespace SettingsModelUnitTests
             VERIFY_ARE_EQUAL(3u, overridden.Size());
             VERIFY_ARE_EQUAL(DragDropRuleSource::Text, overridden.GetAt(0).Source);
             VERIFY_ARE_EQUAL(DragDropRuleOutput::Path, overridden.GetAt(0).Output);
-            VERIFY_ARE_EQUAL(L"/mnt/d/Download/$1", overridden.GetAt(0).Replacement);
+            VERIFY_ARE_EQUAL(L"/mnt/d/Download/${date:yyyy-MM}/$1", overridden.GetAt(0).Replacement);
             VERIFY_ARE_EQUAL(L"/global/", overridden.GetAt(1).Replacement);
 
             const auto fallback = buildRules(2);
@@ -729,6 +729,34 @@ namespace SettingsModelUnitTests
         const auto serialized = verifyRules(settingsString);
         VERIFY_IS_TRUE(serialized["dragDropRules"][1u]["replacement"].isString());
         verifyRules(Json::writeString(Json::StreamWriterBuilder{}, serialized));
+
+        const auto editedSettings = winrt::make_self<implementation::CascadiaSettings>(settingsString);
+        const auto editedProfile = editedSettings->ActiveProfiles().GetAt(0);
+        const auto inherited = editedProfile.DragDropRules();
+        VERIFY_IS_FALSE(editedProfile.HasDragDropRules());
+
+        auto customRule = inherited.GetAt(0);
+        customRule.Replacement = L"/edited/${date:yyyy-MM}/";
+        editedProfile.DragDropRules(winrt::single_threaded_vector<DragDropRule>({ customRule, inherited.GetAt(0) }).GetView());
+        VERIFY_IS_TRUE(editedProfile.HasDragDropRules());
+        VERIFY_ARE_EQUAL(L"/default/", editedSettings->ProfileDefaults().DragDropRules().GetAt(0).Replacement);
+
+        const auto savedJson = Json::writeString(Json::StreamWriterBuilder{}, editedSettings->ToJson());
+        const auto reopened = winrt::make_self<implementation::CascadiaSettings>(savedJson);
+        const auto reopenedProfile = reopened->ActiveProfiles().GetAt(0);
+        VERIFY_ARE_EQUAL(2u, reopenedProfile.DragDropRules().Size());
+        VERIFY_ARE_EQUAL(customRule.Replacement, reopenedProfile.DragDropRules().GetAt(0).Replacement);
+        VERIFY_ARE_EQUAL(L"/default/", reopenedProfile.DragDropRules().GetAt(1).Replacement);
+
+        reopenedProfile.DragDropRules(winrt::single_threaded_vector<DragDropRule>().GetView());
+        VERIFY_IS_TRUE(reopenedProfile.HasDragDropRules());
+        VERIFY_IS_TRUE(reopened->ToJson()["profiles"]["list"][0u]["dragDropRules"].isArray());
+        VERIFY_ARE_EQUAL(0u, reopenedProfile.DragDropRules().Size());
+
+        reopenedProfile.ClearDragDropRules();
+        VERIFY_IS_FALSE(reopenedProfile.HasDragDropRules());
+        VERIFY_IS_FALSE(reopened->ToJson()["profiles"]["list"][0u].isMember("dragDropRules"));
+        VERIFY_ARE_EQUAL(L"/default/", reopenedProfile.DragDropRules().GetAt(0).Replacement);
     }
 
     void TerminalSettingsTests::RejectMalformedDragDropRules()

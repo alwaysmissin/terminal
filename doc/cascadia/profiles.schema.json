@@ -2421,7 +2421,7 @@
           "type": "string"
         },
         "replacement": {
-          "description": "The ICU replacement text, with references such as $1 for captured groups.",
+          "description": "The ICU replacement template, with references such as $1 for captured groups and variables such as ${date:yyyy-MM} and ${time:HH-mm-ss} for local time. The supported fields are yyyy, MM, dd, HH, mm and ss.",
           "type": "string"
         },
         "output": {

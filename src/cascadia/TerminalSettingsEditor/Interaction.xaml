@@ -174,6 +174,13 @@
                           Style="{StaticResource ToggleSwitchInExpanderStyle}" />
         </local:SettingsCard>
 
+        <local:SettingsCard x:Name="DragDropRules"
+                            x:Uid="Globals_DragDropRules"
+                            ContentAlignment="Vertical">
+            <local:DragDropRulesEditor Rules="{x:Bind ViewModel.DragDropRules, Mode=OneWay}"
+                                       RulesChanged="DragDropRules_RulesChanged" />
+        </local:SettingsCard>
+
         <!--  Section: Mouse & scrolling  -->
         <local:SettingsExpander x:Uid="Interaction_Section_MouseScrolling"
                                 IsExpanded="True">

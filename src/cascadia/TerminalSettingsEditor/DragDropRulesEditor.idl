@@ -1,0 +1,23 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    [default_interface] runtimeclass DragDropRuleRow
+    {
+        DragDropRuleRow(Microsoft.Terminal.Control.DragDropRule rule);
+
+        String SourceLabel { get; };
+        String Pattern { get; };
+        String Replacement { get; };
+        String OutputLabel { get; };
+    };
+
+    [default_interface] runtimeclass DragDropRulesEditor : Windows.UI.Xaml.Controls.UserControl
+    {
+        DragDropRulesEditor();
+
+        Windows.Foundation.Collections.IVectorView<Microsoft.Terminal.Control.DragDropRule> Rules;
+        event Windows.Foundation.TypedEventHandler<DragDropRulesEditor, Object> RulesChanged;
+    };
+}

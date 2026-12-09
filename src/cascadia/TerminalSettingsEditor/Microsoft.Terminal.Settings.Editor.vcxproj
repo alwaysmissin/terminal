@@ -77,6 +77,9 @@
     <ClInclude Include="Interaction.h">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="DragDropRulesEditor.h">
+      <DependentUpon>DragDropRulesEditor.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Compatibility.h">
       <DependentUpon>Compatibility.xaml</DependentUpon>
     </ClInclude>
@@ -217,6 +220,9 @@
     <Page Include="Interaction.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="DragDropRulesEditor.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Compatibility.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -303,6 +309,9 @@
     </ClCompile>
     <ClCompile Include="Interaction.cpp">
       <DependentUpon>Interaction.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="DragDropRulesEditor.cpp">
+      <DependentUpon>DragDropRulesEditor.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Compatibility.cpp">
       <DependentUpon>Compatibility.xaml</DependentUpon>
@@ -465,6 +474,10 @@
       <DependentUpon>Interaction.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
+    <Midl Include="DragDropRulesEditor.idl">
+      <DependentUpon>DragDropRulesEditor.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
     <Midl Include="Compatibility.idl">
       <DependentUpon>Compatibility.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -595,7 +608,7 @@
   </ItemGroup>
   <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>shell32.lib;icu.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(OpenConsoleDir)src\cppwinrt.build.post.props" />

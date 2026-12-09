@@ -11,6 +11,6 @@
 
 namespace winrt::Microsoft::Terminal::Control::implementation
 {
-    std::optional<std::wstring> FormatDroppedText(std::wstring_view text, const IControlSettings& settings);
-    std::optional<std::wstring> FormatDroppedPaths(std::vector<std::wstring> paths, const IControlSettings& settings);
+    std::optional<std::wstring> FormatDroppedText(std::wstring_view text, const IControlSettings& settings, const SYSTEMTIME& dropTime);
+    std::optional<std::wstring> FormatDroppedPaths(std::vector<std::wstring> paths, const IControlSettings& settings, const SYSTEMTIME& dropTime);
 }

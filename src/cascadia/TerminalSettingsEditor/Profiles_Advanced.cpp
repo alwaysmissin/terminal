@@ -51,6 +51,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         _ViewModelChangedRevoker.revoke();
     }
 
+    void Profiles_Advanced::DragDropRules_RulesChanged(const Editor::DragDropRulesEditor& sender, const IInspectable&)
+    {
+        Profile().DragDropRules(sender.Rules());
+    }
+
     safe_void_coroutine Profiles_Advanced::BellSoundAudioPreview_Click(const IInspectable& sender, const RoutedEventArgs& /*e*/)
     try
     {

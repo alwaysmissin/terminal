@@ -2938,6 +2938,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto weak = get_weak();
+        SYSTEMTIME dropTime{};
+        GetLocalTime(&dropTime);
 
         if (e.DataView().Contains(StandardDataFormats::ApplicationLink()))
         {
@@ -2970,7 +2972,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 auto text{ co_await e.DataView().GetTextAsync() };
                 if (const auto strong = weak.get())
                 {
-                    if (const auto formatted = FormatDroppedText(text, _core->Settings()))
+                    if (const auto formatted = FormatDroppedText(text, _core->Settings(), dropTime))
                     {
                         WriteInputString(winrt::hstring{ *formatted }, WriteInputStringType::Clipboard);
                     }
@@ -3042,7 +3044,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     co_return;
                 }
 
-                if (const auto formatted = FormatDroppedPaths(std::move(fullPaths), _core->Settings()))
+                if (const auto formatted = FormatDroppedPaths(std::move(fullPaths), _core->Settings(), dropTime))
                 {
                     WriteInputString(winrt::hstring{ *formatted }, WriteInputStringType::Clipboard);
                 }

@@ -2935,4 +2935,101 @@ This action is applied immediately and cannot be undone.</value>
     <value>System integration and notifications</value>
     <comment>Title of a section that groups settings related to system integration and notifications.</comment>
   </data>
+  <data name="Globals_DragDropRules.Header" xml:space="preserve">
+    <value>Drag and drop rules</value>
+  </data>
+  <data name="Globals_DragDropRules.Description" xml:space="preserve">
+    <value>The first matching rule applies when the active profile has no matching rule.</value>
+  </data>
+  <data name="Profile_DragDropRules.Header" xml:space="preserve">
+    <value>Drag and drop rules</value>
+  </data>
+  <data name="Profile_DragDropRules.Description" xml:space="preserve">
+    <value>Use the first matching rule in this list before trying the global rules.</value>
+  </data>
+  <data name="DragDropRules_Empty.Text" xml:space="preserve">
+    <value>No rules configured.</value>
+  </data>
+  <data name="DragDropRules_List.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Drag and drop rules in priority order</value>
+  </data>
+  <data name="DragDropRules_Add.Label" xml:space="preserve">
+    <value>Add rule</value>
+  </data>
+  <data name="DragDropRules_Edit.Label" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="DragDropRules_Delete.Label" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="DragDropRules_MoveUp.Label" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="DragDropRules_MoveDown.Label" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="DragDropRules_SourceColumn.Text" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="DragDropRules_PatternColumn.Text" xml:space="preserve">
+    <value>Pattern</value>
+  </data>
+  <data name="DragDropRules_ReplacementColumn.Text" xml:space="preserve">
+    <value>Replacement</value>
+  </data>
+  <data name="DragDropRules_OutputColumn.Text" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="DragDropRules_Dialog.Title" xml:space="preserve">
+    <value>Drag and drop rule</value>
+  </data>
+  <data name="DragDropRules_Dialog.PrimaryButtonText" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="DragDropRules_Dialog.CloseButtonText" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="DragDropRules_Source.Header" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="DragDropRules_SourceAny.Content" xml:space="preserve">
+    <value>Any</value>
+  </data>
+  <data name="DragDropRules_SourcePath.Content" xml:space="preserve">
+    <value>File path</value>
+  </data>
+  <data name="DragDropRules_SourceText.Content" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
+  <data name="DragDropRules_Pattern.Header" xml:space="preserve">
+    <value>Regular expression</value>
+  </data>
+  <data name="DragDropRules_PatternError.Text" xml:space="preserve">
+    <value>Enter a valid regular expression.</value>
+  </data>
+  <data name="DragDropRules_Replacement.Header" xml:space="preserve">
+    <value>Replacement</value>
+  </data>
+  <data name="DragDropRules_ReplacementError.Text" xml:space="preserve">
+    <value>Check the replacement variable name, format, and braces.</value>
+  </data>
+  <data name="DragDropRules_InsertTemplate.Content" xml:space="preserve">
+    <value>Insert date or time</value>
+  </data>
+  <data name="DragDropRules_TemplateHelp.Text" xml:space="preserve">
+    <value>Use $1 for the first capture or ${name} for a named capture. Date and time use Windows local time at the drop. Use yyyy, MM, dd, HH, mm, and ss as format fields.</value>
+    <comment>Leave the capture references and the case-sensitive format fields as written.</comment>
+  </data>
+  <data name="DragDropRules_Output.Header" xml:space="preserve">
+    <value>Output format</value>
+  </data>
+  <data name="DragDropRules_OutputInherit.Content" xml:space="preserve">
+    <value>Same as input</value>
+  </data>
+  <data name="DragDropRules_OutputPath.Content" xml:space="preserve">
+    <value>Path</value>
+  </data>
+  <data name="DragDropRules_OutputText.Content" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
 </root>

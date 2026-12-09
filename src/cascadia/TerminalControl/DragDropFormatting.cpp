@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "DragDropFormatting.h"
 
+#include <DragDropReplacement.h>
 #include <til/regex.h>
 
 namespace winrt::Microsoft::Terminal::Control::implementation
@@ -11,12 +12,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     struct CompiledDragDropRule
     {
         til::ICU::unique_uregex pattern;
-        winrt::hstring replacement;
+        std::wstring replacement;
         DragDropRuleOutput output;
         uint32_t index;
     };
 
-    static std::vector<CompiledDragDropRule> _compileRules(const IControlSettings& settings, const DragDropRuleSource source)
+    static std::vector<CompiledDragDropRule> _compileRules(const IControlSettings& settings, const DragDropRuleSource source, const SYSTEMTIME& dropTime)
     {
         std::vector<CompiledDragDropRule> compiled;
         if (const auto rules = settings.DragDropRules())
@@ -38,7 +39,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                     continue;
                 }
 
-                compiled.push_back({ std::move(pattern), rule.Replacement, rule.Output, index });
+                auto replacement = ::Microsoft::Terminal::Control::ExpandDragDropReplacement(rule.Replacement, dropTime);
+                if (!replacement)
+                {
+                    LOG_HR_MSG(E_INVALIDARG, "Drag and drop rule %u has an invalid replacement template", index);
+                    continue;
+                }
+
+                compiled.push_back({ std::move(pattern), std::move(*replacement), rule.Output, index });
             }
         }
         return compiled;
@@ -187,15 +195,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return input;
     }
 
-    std::optional<std::wstring> FormatDroppedText(const std::wstring_view text, const IControlSettings& settings)
+    std::optional<std::wstring> FormatDroppedText(const std::wstring_view text, const IControlSettings& settings, const SYSTEMTIME& dropTime)
     {
-        const auto rules = _compileRules(settings, DragDropRuleSource::Text);
+        const auto rules = _compileRules(settings, DragDropRuleSource::Text, dropTime);
         return _formatItem(std::wstring{ text }, rules, DragDropRuleOutput::Text, settings.PathTranslationStyle());
     }
 
-    std::optional<std::wstring> FormatDroppedPaths(std::vector<std::wstring> paths, const IControlSettings& settings)
+    std::optional<std::wstring> FormatDroppedPaths(std::vector<std::wstring> paths, const IControlSettings& settings, const SYSTEMTIME& dropTime)
     {
-        const auto rules = _compileRules(settings, DragDropRuleSource::Path);
+        const auto rules = _compileRules(settings, DragDropRuleSource::Path, dropTime);
         const auto translationStyle = settings.PathTranslationStyle();
         const auto delimiter = settings.DragDropDelimiter();
 

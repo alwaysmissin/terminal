@@ -33,4 +33,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
     }
+
+    void Interaction::DragDropRules_RulesChanged(const Editor::DragDropRulesEditor& sender, const Windows::Foundation::IInspectable&)
+    {
+        ViewModel().DragDropRules(sender.Rules());
+    }
 }

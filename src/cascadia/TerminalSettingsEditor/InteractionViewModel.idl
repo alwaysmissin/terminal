@@ -34,6 +34,7 @@ namespace Microsoft.Terminal.Settings.Editor
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, WarnAboutLargePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Microsoft.Terminal.Control.WarnAboutMultiLinePaste, WarnAboutMultiLinePaste);
         PERMANENT_OBSERVABLE_PROJECTED_SETTING(Boolean, EnableColorSelection);
+        PERMANENT_OBSERVABLE_PROJECTED_SETTING(Windows.Foundation.Collections.IVectorView<Microsoft.Terminal.Control.DragDropRule>, DragDropRules);
 
         Boolean EnableTabDragDrop;
         Boolean CanEnableTabDragDrop { get; };

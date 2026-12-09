@@ -166,7 +166,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, AnswerbackMessage)              \
     X(_profile, RainbowSuggestions)             \
     X(_profile, PathTranslationStyle)           \
-    X(_profile, DragDropDelimiter)
+    X(_profile, DragDropDelimiter)              \
+    X(_profile, DragDropRules)
 
         // Generate the projected property accessors from the list above.
 #define PROFILE_GEN_PROJECTED(target, name) OBSERVABLE_PROJECTED_SETTING(target, name);

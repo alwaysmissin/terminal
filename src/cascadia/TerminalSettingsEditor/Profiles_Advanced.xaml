@@ -339,6 +339,18 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <local:SettingsCard x:Name="DragDropRules"
+                                x:Uid="Profile_DragDropRules"
+                                ContentAlignment="Vertical">
+                <StackPanel>
+                    <local:SettingResetButton HorizontalAlignment="Right"
+                                              SettingName="DragDropRules"
+                                              Target="{x:Bind Profile}" />
+                    <local:DragDropRulesEditor Rules="{x:Bind Profile.DragDropRules, Mode=OneWay}"
+                                               RulesChanged="DragDropRules_RulesChanged" />
+                </StackPanel>
+            </local:SettingsCard>
+
         </StackPanel>
     </Grid>
 </Page>
