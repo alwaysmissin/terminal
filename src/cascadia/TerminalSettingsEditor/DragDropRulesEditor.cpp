@@ -200,12 +200,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         // when the corresponding field was left alone.
         const auto originalPatternText = PatternBox().Text();
         const auto originalReplacementText = ReplacementBox().Text();
-        const auto dialog = RuleDialog();
-        if (!dialog.XamlRoot())
-        {
-            dialog.XamlRoot(XamlRoot());
-        }
-        if (co_await dialog.ShowAsync() != ContentDialogResult::Primary || original != _rules)
+        // Keep the text boxes in the settings page's XAML tree. In a popup
+        // they can receive Backspace but miss character input in the XAML island.
+        if (co_await RuleDialog().ShowAsync(ContentDialogPlacement::InPlace) != ContentDialogResult::Primary || original != _rules)
         {
             co_return;
         }
