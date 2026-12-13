@@ -5,6 +5,7 @@
 #include "AllShortcutActions.h"
 #include "ActionMap.h"
 #include "Command.h"
+#include "MacroScript.h"
 #include <til/io.h>
 
 #include "ActionMap.g.cpp"
@@ -67,6 +68,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
     winrt::hstring ActionArgFactory::GetNameForAction(Model::ShortcutAction action, Windows::ApplicationModel::Resources::Core::ResourceContext context)
     {
+        if (action == ShortcutAction::OpenMacroMenu)
+        {
+            return hstring{ ::Microsoft::Terminal::Settings::Model::Macros::MenuName };
+        }
+
         // Use a magic static to initialize this map, because we won't be able
         // to load the resources at _init_, only at runtime.
         static auto actionNames = []() {
@@ -1038,8 +1044,38 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         return leftName.compare(rightName) < 0;
     }
 
+    // Only the expanded palette contains these commands. Never serialize them
+    // as user actions or put script contents in an action name or preview.
+    static Model::Command _makeMacroMenu(const IVectorView<Model::MacroDefinition>& macros, const hstring& launcherId)
+    {
+        namespace labels = ::Microsoft::Terminal::Settings::Model::Macros;
+        const auto children = winrt::single_threaded_vector<Model::Command>();
+        const auto add = [&](const hstring& name, ShortcutAction action, const Model::IActionArgs& args) {
+            const auto child = make_self<Command>();
+            child->Name(name);
+            child->ActionAndArgs(make<ActionAndArgs>(action, args));
+            children.Append(*child);
+        };
+        if (macros)
+        {
+            for (const auto& macro : macros)
+            {
+                add(macro.Name, ShortcutAction::RunMacro, make<RunMacroArgs>(macro.Name));
+            }
+        }
+        add(hstring{ labels::NewName }, ShortcutAction::NewMacro, nullptr);
+        add(hstring{ labels::ManageName }, ShortcutAction::ManageMacros, nullptr);
+
+        const auto menu = make_self<Command>();
+        menu->ID(launcherId);
+        menu->Name(hstring{ labels::MenuName });
+        menu->NestedCommands(children.GetView());
+        return *menu;
+    }
+
     void ActionMap::ExpandCommands(const IVectorView<Model::Profile>& profiles,
-                                   const IMapView<winrt::hstring, Model::ColorScheme>& schemes)
+                                   const IMapView<winrt::hstring, Model::ColorScheme>& schemes,
+                                   const IVectorView<Model::MacroDefinition>& macros)
     {
         // TODO in review - It's a little weird to stash the expanded commands
         // into a separate map. Is it possible to just replace the name map with
@@ -1071,11 +1107,21 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                                                 profiles,
                                                 winrt::param::vector_view<Model::ColorScheme>{ sortedSchemes });
 
+        // Replace the bindable action with the submenu, keeping its shortcut label.
+        hstring macroLauncherId;
         _ExpandedCommandsCache = winrt::single_threaded_vector<Model::Command>();
         for (const auto& [_, command] : copyOfCommands)
         {
-            _ExpandedCommandsCache.Append(command);
+            if (const auto action = command.ActionAndArgs(); action && action.Action() == ShortcutAction::OpenMacroMenu)
+            {
+                macroLauncherId = command.ID();
+            }
+            else if (command.Name() != ::Microsoft::Terminal::Settings::Model::Macros::MenuName)
+            {
+                _ExpandedCommandsCache.Append(command);
+            }
         }
+        _ExpandedCommandsCache.Append(_makeMacroMenu(macros, macroLauncherId));
     }
     IVector<Model::Command> ActionMap::ExpandedCommands()
     {

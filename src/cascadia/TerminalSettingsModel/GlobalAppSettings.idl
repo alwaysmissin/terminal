@@ -57,6 +57,12 @@ namespace Microsoft.Terminal.Settings.Model
         Always = 2,
     };
 
+    struct MacroDefinition
+    {
+        String Name;
+        String Script;
+    };
+
     [default_interface] runtimeclass GlobalAppSettings {
         // ---- Global-only settings (not per-window) ----
         INHERITABLE_SETTING(String, Language);
@@ -68,6 +74,7 @@ namespace Microsoft.Terminal.Settings.Model
         INHERITABLE_SETTING(Boolean, AllowHeadless);
         INHERITABLE_SETTING(Boolean, EnableColorSelection);
         INHERITABLE_SETTING(Boolean, EnableTabDragDrop);
+        INHERITABLE_SETTING(Windows.Foundation.Collections.IVectorView<MacroDefinition>, Macros);
         INHERITABLE_SETTING(Windows.Foundation.Collections.IVectorView<Microsoft.Terminal.Control.DragDropRule>, DragDropRules);
         INHERITABLE_SETTING(ConfirmOnClose, ConfirmOnClose);
 

@@ -115,7 +115,8 @@
     ON_ALL_ACTIONS(QuickFix)                \
     ON_ALL_ACTIONS(OpenCWD)                 \
     ON_ALL_ACTIONS(OpenWorkspace)           \
-    ON_ALL_ACTIONS(Workspaces)
+    ON_ALL_ACTIONS(Workspaces)              \
+    ON_ALL_ACTIONS(OpenMacroMenu)
 
 #define ALL_SHORTCUT_ACTIONS_WITH_ARGS             \
     ON_ALL_ACTIONS_WITH_ARGS(AdjustFontSize)       \
@@ -167,7 +168,11 @@
 // They don't need to be parsed by the settings model, or saved as actions to
 // JSON.
 #define INTERNAL_SHORTCUT_ACTIONS \
-    ON_ALL_ACTIONS(SaveSnippet)
+    ON_ALL_ACTIONS(SaveSnippet)   \
+    ON_ALL_ACTIONS(RunMacro)      \
+    ON_ALL_ACTIONS(NewMacro)      \
+    ON_ALL_ACTIONS(ManageMacros)
 
 #define INTERNAL_SHORTCUT_ACTIONS_WITH_ARGS \
-    ON_ALL_ACTIONS_WITH_ARGS(SaveSnippet)\
+    ON_ALL_ACTIONS_WITH_ARGS(SaveSnippet)   \
+    ON_ALL_ACTIONS_WITH_ARGS(RunMacro)

@@ -5,6 +5,8 @@
 #include "App.h"
 
 #include "TerminalPage.h"
+#include "CommandPalette.h"
+#include "TerminalPaneContent.h"
 #include "ScratchpadContent.h"
 #include "../WinRTUtils/inc/WtExeUtils.h"
 #include "../../types/inc/utils.hpp"
@@ -171,6 +173,51 @@ namespace winrt::TerminalApp::implementation
         {
             _SelectNextTab(false, realArgs.SwitcherMode());
             args.Handled(true);
+        }
+    }
+
+    void TerminalPage::_HandleOpenMacroMenu(const IInspectable&, const ActionEventArgs& args)
+    {
+        args.Handled(get_self<CommandPalette>(LoadCommandPalette())->OpenMacroMenu());
+    }
+
+    void TerminalPage::_HandleNewMacro(const IInspectable&, const ActionEventArgs& args)
+    {
+        _openMacroSettings(true);
+        args.Handled(true);
+    }
+
+    void TerminalPage::_HandleManageMacros(const IInspectable&, const ActionEventArgs& args)
+    {
+        _openMacroSettings(false);
+        args.Handled(true);
+    }
+
+    void TerminalPage::_HandleRunMacro(const IInspectable&, const ActionEventArgs& args)
+    {
+        const auto run = args.ActionArgs().try_as<RunMacroArgs>();
+        const auto tab = _GetFocusedTabImpl();
+        const auto pane = tab ? tab->GetActivePane() : nullptr;
+        const auto content = pane ? pane->GetLastFocusedContent() : nullptr;
+        const auto terminal = content ? content.try_as<TerminalApp::TerminalPaneContent>() : nullptr;
+        const auto definitions = _settings.GlobalSettings().Macros();
+        if (!run || !terminal || !definitions)
+        {
+            return;
+        }
+
+        const auto name = run.Name();
+        for (const auto& definition : definitions)
+        {
+            if (definition.Name == name)
+            {
+                if (const auto message = get_self<TerminalPaneContent>(terminal)->RunMacro(definition.Script); !message.empty())
+                {
+                    _ShowControlNoticeDialog(L"宏", message);
+                }
+                args.Handled(true);
+                return;
+            }
         }
     }
 

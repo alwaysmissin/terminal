@@ -1,0 +1,11 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+namespace Microsoft.Terminal.Settings.Editor
+{
+    [default_interface] runtimeclass MacrosPage : Windows.UI.Xaml.Controls.Page
+    {
+        MacrosPage();
+        Boolean ApplyPendingEdit();
+    }
+}

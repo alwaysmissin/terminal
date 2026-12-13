@@ -245,7 +245,17 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void ExtensionsViewModel::LoadExtensions()
     {
         std::call_once(_extensionsLoaded, [this]() {
-            std::vector<Model::ExtensionPackage> extensions = wil::to_vector(_settings.Extensions());
+            std::vector<Model::ExtensionPackage> extensions;
+            try
+            {
+                extensions = wil::to_vector(_settings.Extensions());
+            }
+            catch (const winrt::hresult_access_denied&)
+            {
+                // App containers may not have access to the extension directories.
+                // Keep the other settings pages usable when discovery is unavailable.
+                LOG_CAUGHT_EXCEPTION();
+            }
 
             // these vectors track components all extensions successfully added
             std::vector<Editor::ExtensionPackageViewModel> extensionPackages;

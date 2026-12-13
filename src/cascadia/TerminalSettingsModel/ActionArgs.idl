@@ -385,6 +385,12 @@ namespace Microsoft.Terminal.Settings.Model
         FindMatchDirection Direction { get; };
     };
 
+    [default_interface] runtimeclass RunMacroArgs : IActionArgs, IActionArgsDescriptorAccess
+    {
+        RunMacroArgs(String name);
+        String Name { get; };
+    };
+
     [default_interface] runtimeclass SaveSnippetArgs : IActionArgs, IActionArgsDescriptorAccess
     {
         SaveSnippetArgs();

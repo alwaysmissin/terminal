@@ -451,6 +451,7 @@
         "openAbout",
         "openCWD",
         "openNewTabDropdown",
+        "openMacroMenu",
         "openSettings",
         "openSystemMenu",
         "openTabColorPicker",
@@ -2573,6 +2574,26 @@
             "$ref": "#/$defs/DynamicProfileSource"
           },
           "type": "array"
+        },
+        "macros": {
+          "description": "Named input macros available in the command palette. Scripts are stored as plain text.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "script"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Unique name shown in the Macro submenu."
+              },
+              "script": {
+                "type": "string",
+                "minLength": 1,
+                "description": "One step per line. $return sends CR, $sleep 0.5 waits half a second and $$ escapes a leading dollar sign. Plain lines have no implicit return."
+              }
+            }
+          }
         },
         "dragDropRules": {
           "description": "Ordered fallback rules for file and text drops. The first matching rule applies when no profile rule matches.",

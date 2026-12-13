@@ -19,6 +19,7 @@ Abstract:
 #include "SettingsTypes.h"
 #include "ModelSerializationHelpers.h"
 #include "MediaResourceSupport.h"
+#include "MacroScript.h"
 
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Core::CursorStyle)
 {
@@ -889,6 +890,65 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::DragDropRuleOutput)
         pair_type{ "path", ValueType::Path },
         pair_type{ "text", ValueType::Text },
     };
+};
+
+template<>
+struct ::Microsoft::Terminal::Settings::Model::JsonUtils::ConversionTrait<winrt::Windows::Foundation::Collections::IVectorView<winrt::Microsoft::Terminal::Settings::Model::MacroDefinition>>
+{
+    using Definition = winrt::Microsoft::Terminal::Settings::Model::MacroDefinition;
+    using List = winrt::Windows::Foundation::Collections::IVectorView<Definition>;
+
+    List FromJson(const Json::Value& json) const
+    {
+        namespace macros = ::Microsoft::Terminal::Settings::Model::Macros;
+        std::vector<Definition> definitions;
+        std::unordered_set<winrt::hstring> names;
+        for (const auto& item : json)
+        {
+            if (!item.isObject() || !item["name"].isString() || !item["script"].isString())
+            {
+                DeserializationError error{ Json::Value::null };
+                error.expectedType = "macro with a name and script";
+                throw error;
+            }
+            auto name = GetValue<winrt::hstring>(item["name"]);
+            if (!macros::IsValidName(name) || !names.insert(name).second)
+            {
+                DeserializationError error{ item["name"] };
+                error.expectedType = "unique, non-empty macro name";
+                throw error;
+            }
+            // Preserve invalid scripts for repair in the editor. The runner
+            // validates the entire script before sending any input.
+            definitions.push_back({ std::move(name), GetValue<winrt::hstring>(item["script"]) });
+        }
+        return winrt::single_threaded_vector(std::move(definitions)).GetView();
+    }
+
+    bool CanConvert(const Json::Value& json) const
+    {
+        return json.isArray();
+    }
+
+    Json::Value ToJson(const List& definitions) const
+    {
+        Json::Value json{ Json::arrayValue };
+        if (definitions)
+        {
+            for (const auto& definition : definitions)
+            {
+                auto& item = json.append(Json::Value{ Json::objectValue });
+                item["name"] = til::u16u8(definition.Name);
+                item["script"] = til::u16u8(definition.Script);
+            }
+        }
+        return json;
+    }
+
+    std::string TypeDescription() const
+    {
+        return "array of input macros";
+    }
 };
 
 template<>

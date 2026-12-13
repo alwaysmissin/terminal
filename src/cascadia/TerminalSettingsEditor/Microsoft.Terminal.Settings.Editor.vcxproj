@@ -77,6 +77,9 @@
     <ClInclude Include="Interaction.h">
       <DependentUpon>Interaction.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="MacrosPage.h">
+      <DependentUpon>MacrosPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="DragDropRulesEditor.h">
       <DependentUpon>DragDropRulesEditor.xaml</DependentUpon>
     </ClInclude>
@@ -220,6 +223,9 @@
     <Page Include="Interaction.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="MacrosPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="DragDropRulesEditor.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -309,6 +315,9 @@
     </ClCompile>
     <ClCompile Include="Interaction.cpp">
       <DependentUpon>Interaction.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="MacrosPage.cpp">
+      <DependentUpon>MacrosPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="DragDropRulesEditor.cpp">
       <DependentUpon>DragDropRulesEditor.xaml</DependentUpon>
@@ -472,6 +481,10 @@
     </Midl>
     <Midl Include="Interaction.idl">
       <DependentUpon>Interaction.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="MacrosPage.idl">
+      <DependentUpon>MacrosPage.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
     <Midl Include="DragDropRulesEditor.idl">

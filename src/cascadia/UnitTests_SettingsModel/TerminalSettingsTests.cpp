@@ -8,6 +8,7 @@
 
 #include "../TerminalSettingsModel/CascadiaSettings.h"
 #include "../TerminalSettingsModel/ModelSerializationHelpers.h"
+#include "../TerminalSettingsModel/MacroScript.h"
 #include "TestUtils.h"
 
 using namespace Microsoft::Console;
@@ -52,6 +53,10 @@ namespace SettingsModelUnitTests
         TEST_METHOD(MakeSettingsForProfile);
         TEST_METHOD(DragDropRulesLayeringAndSerialization);
         TEST_METHOD(RejectMalformedDragDropRules);
+        TEST_METHOD(MacroScript);
+        TEST_METHOD(MacroMenuAndSerialization);
+        TEST_METHOD(MacroMenuKeyBinding);
+        TEST_METHOD(RejectMalformedMacros);
         TEST_METHOD(MakeSettingsForDefaultProfileThatDoesntExist);
         TEST_METHOD(TestLayerProfileOnColorScheme);
         TEST_METHOD(TestCommandlineToTitlePromotion);
@@ -757,6 +762,99 @@ namespace SettingsModelUnitTests
         VERIFY_IS_FALSE(reopenedProfile.HasDragDropRules());
         VERIFY_IS_FALSE(reopened->ToJson()["profiles"]["list"][0u].isMember("dragDropRules"));
         VERIFY_ARE_EQUAL(L"/default/", reopenedProfile.DragDropRules().GetAt(0).Replacement);
+    }
+
+    void TerminalSettingsTests::MacroScript()
+    {
+        namespace macros = ::Microsoft::Terminal::Settings::Model::Macros;
+        const auto result = macros::Parse(L"  用户  \r\n$return\n\n$sleep 2\rpassword\r$return\n$return\n$sleep 0.5\n$$return\n\\n");
+        VERIFY_ARE_EQUAL(0u, result.ErrorLine);
+        VERIFY_ARE_EQUAL(9u, result.Steps.size());
+        VERIFY_IS_TRUE(result.Steps[0].Text == L"  用户  ");
+        VERIFY_IS_TRUE(result.Steps[1].Text == L"\r");
+        VERIFY_ARE_EQUAL(2000, result.Steps[2].Delay.count());
+        VERIFY_IS_TRUE(result.Steps[3].Text == L"password");
+        VERIFY_IS_TRUE(result.Steps[4].Text == L"\r");
+        VERIFY_IS_TRUE(result.Steps[5].Text == L"\r");
+        VERIFY_ARE_EQUAL(500, result.Steps[6].Delay.count());
+        VERIFY_IS_TRUE(result.Steps[7].Text == L"$return");
+        VERIFY_IS_TRUE(result.Steps[8].Text == L"\\n");
+        VERIFY_IS_TRUE(macros::Parse(L"\r\n\n").Steps.empty());
+        for (const auto bad : { L"$unknown", L"$return now", L"$sleep", L"$sleep -1", L"$sleep 2x", L"$sleep 0.0001", L"$sleep 9999999999999999999" })
+        {
+            const auto input = std::wstring{ L"not sent\r\n\r\n" } + bad;
+            const auto invalid = macros::Parse(input);
+            VERIFY_ARE_EQUAL(3u, invalid.ErrorLine);
+            VERIFY_IS_TRUE(invalid.Steps.empty());
+        }
+    }
+
+    void TerminalSettingsTests::MacroMenuAndSerialization()
+    {
+        const auto settings = winrt::make_self<implementation::CascadiaSettings>(std::string_view{ R"({
+            "profiles": [{"name":"profile"}],
+            "macros": [{"name":"登录","script":"root\n$return\n$sleep 2\npassword"}]
+        })" });
+        const auto verifyMenu = [](const auto& model) {
+            const auto map = model->GlobalSettings().ActionMap();
+            VERIFY_IS_FALSE(map.NameMap().HasKey(L"登录"));
+            const auto commands = map.ExpandedCommands();
+            VERIFY_ARE_EQUAL(1u, commands.Size());
+            const auto menu = commands.GetAt(0);
+            VERIFY_ARE_EQUAL(L"宏 / Macro", menu.Name());
+            VERIFY_IS_TRUE(menu.HasNestedCommands());
+            const auto children = menu.NestedCommands();
+            VERIFY_ARE_EQUAL(3u, children.Size());
+            VERIFY_ARE_EQUAL(ShortcutAction::NewMacro, children.Lookup(L"新建宏").ActionAndArgs().Action());
+            VERIFY_ARE_EQUAL(ShortcutAction::ManageMacros, children.Lookup(L"管理宏").ActionAndArgs().Action());
+            const auto run = children.Lookup(L"登录").ActionAndArgs();
+            VERIFY_ARE_EQUAL(ShortcutAction::RunMacro, run.Action());
+            VERIFY_ARE_EQUAL(L"登录", run.Args().template as<RunMacroArgs>().Name());
+        };
+        verifyMenu(settings);
+        const auto json = settings->ToJson();
+        VERIFY_IS_TRUE(json["actions"].empty());
+        VERIFY_ARE_EQUAL("root\n$return\n$sleep 2\npassword", json["macros"][0u]["script"].asString());
+        const auto saved = Json::writeString(Json::StreamWriterBuilder{}, json);
+        verifyMenu(winrt::make_self<implementation::CascadiaSettings>(saved));
+
+        const auto clone = settings->Copy();
+        clone.GlobalSettings().Macros(winrt::single_threaded_vector<MacroDefinition>().GetView());
+        clone.ExpandCommands();
+        VERIFY_ARE_EQUAL(2u, clone.ActionMap().ExpandedCommands().GetAt(0).NestedCommands().Size());
+        VERIFY_ARE_EQUAL(1u, settings->GlobalSettings().Macros().Size());
+        verifyMenu(settings);
+    }
+
+    void TerminalSettingsTests::MacroMenuKeyBinding()
+    {
+        const auto settings = winrt::make_self<implementation::CascadiaSettings>(std::string_view{ R"({
+            "profiles": [{"name":"profile"}],
+            "actions": [{"id":"User.MacroMenu","command":"openMacroMenu"}],
+            "keybindings": [{"id":"User.MacroMenu","keys":"ctrl+alt+k"}]
+        })" });
+        const auto map = settings->ActionMap();
+        const auto menu = map.ExpandedCommands().GetAt(0);
+        VERIFY_ARE_EQUAL(1u, map.ExpandedCommands().Size());
+        VERIFY_ARE_EQUAL(L"宏 / Macro", menu.Name());
+        VERIFY_ARE_EQUAL(L"User.MacroMenu", menu.ID());
+        VERIFY_IS_TRUE(menu.HasNestedCommands());
+        const auto key = map.GetKeyBindingForAction(menu.ID());
+        VERIFY_IS_NOT_NULL(key);
+        VERIFY_ARE_EQUAL(ShortcutAction::OpenMacroMenu, map.GetActionByKeyChord(key).ActionAndArgs().Action());
+        map.DeleteKeyBinding(key);
+        VERIFY_IS_NULL(map.GetActionByKeyChord(key));
+        VERIFY_ARE_EQUAL(2u, menu.NestedCommands().Size());
+    }
+
+    void TerminalSettingsTests::RejectMalformedMacros()
+    {
+        for (const auto bad : { R"({})", R"([false])", R"([{"name":"x"}])", R"([{"name":" ","script":"a"}])",
+                                R"([{"name":"管理宏","script":"a"}])", R"([{"name":"x","script":"a"},{"name":"x","script":"b"}])" })
+        {
+            const auto json = fmt::format(R"({{"macros":{},"profiles":[{{"name":"profile"}}]}})", bad);
+            VERIFY_THROWS(winrt::make_self<implementation::CascadiaSettings>(json), implementation::SettingsTypedDeserializationException);
+        }
     }
 
     void TerminalSettingsTests::RejectMalformedDragDropRules()

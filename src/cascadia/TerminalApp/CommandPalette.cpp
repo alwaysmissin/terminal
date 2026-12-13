@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "CommandPalette.h"
 #include "CommandPaletteItems.h"
+#include "../TerminalSettingsModel/MacroScript.h"
 
 #include "CommandPalette.g.cpp"
 
@@ -1066,6 +1067,13 @@ namespace winrt::TerminalApp::implementation
                 auto actionPaletteItem{ winrt::make<winrt::TerminalApp::implementation::ActionPaletteItem>(action, keyChordText) };
                 auto filteredCommand{ winrt::make<FilteredCommand>(actionPaletteItem) };
                 _allCommands.Append(filteredCommand);
+                // A settings reload can arrive while the macro submenu is open.
+                if (_nestedActionStack.Size() == 1 && ParentCommandName() == ::Microsoft::Terminal::Settings::Model::Macros::MenuName &&
+                    action.Name() == ParentCommandName())
+                {
+                    _nestedActionStack.SetAt(0, filteredCommand);
+                    _updateCurrentNestedCommands(action);
+                }
             }
 
             if (Visibility() == Visibility::Visible && _currentMode == CommandPaletteMode::ActionMode)
@@ -1112,6 +1120,22 @@ namespace winrt::TerminalApp::implementation
                               CommandPaletteMode::ActionMode;
 
         _switchToMode(mode);
+    }
+
+    bool CommandPalette::OpenMacroMenu()
+    {
+        for (const auto& entry : _allCommands)
+        {
+            if (entry.Item().Name() == ::Microsoft::Terminal::Settings::Model::Macros::MenuName)
+            {
+                _switchToMode(CommandPaletteMode::ActionMode);
+                // Show first: nested navigation ignores filter changes while hidden.
+                Visibility(Visibility::Visible);
+                _dispatchCommand(entry);
+                return true;
+            }
+        }
+        return false;
     }
 
     void CommandPalette::_switchToMode(CommandPaletteMode mode)
@@ -1224,6 +1248,15 @@ namespace winrt::TerminalApp::implementation
         if (_currentMode == CommandPaletteMode::ActionMode)
         {
             std::sort(actions.begin(), actions.end(), FilteredCommand::Compare);
+            if (searchText.empty() && _nestedActionStack.Size() == 1 &&
+                ParentCommandName() == ::Microsoft::Terminal::Settings::Model::Macros::MenuName)
+            {
+                // Put the runnable items first without changing ranked searches.
+                std::stable_partition(actions.begin(), actions.end(), [](const auto& entry) {
+                    const auto item = get_self<ActionPaletteItem>(entry.Item());
+                    return item->Command().ActionAndArgs().Action() == ShortcutAction::RunMacro;
+                });
+            }
         }
 
         return actions;

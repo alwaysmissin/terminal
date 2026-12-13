@@ -10,8 +10,10 @@
 #include "../TerminalApp/ShortcutActionDispatch.h"
 #include "../TerminalApp/Tab.h"
 #include "../TerminalApp/CommandPalette.h"
+#include "../TerminalApp/TerminalPaneContent.h"
 #include "../TerminalApp/ContentManager.h"
 #include "CppWinrtTailored.h"
+#include <winrt/Microsoft.Terminal.Settings.Editor.h>
 
 using namespace Microsoft::Console;
 using namespace TerminalApp;
@@ -87,6 +89,10 @@ namespace TerminalAppLocalTests
 
         TEST_METHOD(NextMRUTab);
         TEST_METHOD(VerifyCommandPaletteTabSwitcherOrder);
+        TEST_METHOD(MacroPaletteAndInput);
+        TEST_METHOD(MacroShortcut);
+        TEST_METHOD(MacroPaneIsolation);
+        TEST_METHOD(MacroSettingsNavigation);
 
         TEST_METHOD(TestWindowRenameSuccessful);
         TEST_METHOD(TestWindowRenameFailure);
@@ -1232,6 +1238,234 @@ namespace TerminalAppLocalTests
             VERIFY_ARE_EQUAL(L"d", page->_mruTabs.GetAt(1).Title());
             VERIFY_ARE_EQUAL(L"b", page->_mruTabs.GetAt(2).Title());
             VERIFY_ARE_EQUAL(L"a", page->_mruTabs.GetAt(3).Title());
+        });
+    }
+
+    void TabTests::MacroPaletteAndInput()
+    {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD_PROPERTIES()
+
+        auto page = _commonSetup();
+        auto output = std::make_shared<std::wstring>();
+        auto done = std::make_shared<wil::unique_event>();
+        done->create();
+        TestOnUIThread([&]() {
+            const auto control = page->_GetActiveControl();
+            winrt::Microsoft::Terminal::TerminalConnection::EchoConnection echo;
+            echo.TerminalOutput([output, done](const winrt::array_view<const char16_t> data) {
+                output->append(data.begin(), data.end());
+                if (output->ends_with(L"after"))
+                {
+                    done->SetEvent();
+                }
+            });
+            control.Connection(echo);
+            const auto content = page->_GetFocusedTabImpl()->GetActiveContent().as<winrt::TerminalApp::TerminalPaneContent>();
+            const auto pane = winrt::get_self<winrt::TerminalApp::implementation::TerminalPaneContent>(content);
+            VERIFY_IS_FALSE(pane->RunMacro(L"never\n$bad").empty());
+            VERIFY_IS_TRUE(output->empty());
+
+            page->_settings.ExpandCommands();
+            const auto palette = page->LoadCommandPalette();
+            palette.SetActionMap(page->_settings.ActionMap());
+            palette.EnableCommandPaletteMode(CommandPaletteLaunchMode::Action);
+            palette.Visibility(Visibility::Visible);
+            const auto impl = winrt::get_self<winrt::TerminalApp::implementation::CommandPalette>(palette);
+            const auto search = [&](const winrt::hstring& name) {
+                impl->_searchBox().Text(name);
+                impl->_updateFilteredActions();
+                return palette.FilteredActions();
+            };
+            VERIFY_ARE_EQUAL(0u, search(L"登录").Size());
+            VERIFY_ARE_EQUAL(1u, search(L"macro").Size());
+            impl->_dispatchCommand(search(L"宏").GetAt(0));
+            VERIFY_ARE_EQUAL(L"宏 / Macro", palette.ParentCommandName());
+            VERIFY_ARE_EQUAL(2u, search(L"").Size());
+            // A reload while the submenu is open should update it in place.
+            std::vector<MacroDefinition> macros{ { L"登录", L"before\n$return\n$sleep 0.1\nafter" } };
+            page->_settings.GlobalSettings().Macros(winrt::single_threaded_vector(std::move(macros)).GetView());
+            page->_settings.ExpandCommands();
+            palette.SetActionMap(page->_settings.ActionMap());
+            VERIFY_ARE_EQUAL(3u, search(L"").Size());
+            impl->_moveBackButtonClicked(nullptr, nullptr);
+            VERIFY_IS_TRUE(palette.ParentCommandName().empty());
+            VERIFY_ARE_EQUAL(0u, search(L"登录").Size());
+            impl->_dispatchCommand(search(L"macro").GetAt(0));
+            impl->_dispatchCommand(search(L"登录").GetAt(0));
+            VERIFY_IS_TRUE(palette.Visibility() == Visibility::Collapsed);
+            VERIFY_ARE_EQUAL(L"before^M", *output);
+            VERIFY_IS_FALSE(pane->RunMacro(L"overlap").empty());
+            page->_OpenNewTab(NewTerminalArgs{ 1 });
+            VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
+        });
+        VERIFY_IS_TRUE(done->wait(5000));
+        TestOnUIThread([&]() {
+            VERIFY_ARE_EQUAL(L"before^Mafter", *output);
+            page->_SelectTab(0);
+            const auto content = page->_GetTabImpl(page->_tabs.GetAt(0))->GetActiveContent().as<winrt::TerminalApp::TerminalPaneContent>();
+            const auto pane = winrt::get_self<winrt::TerminalApp::implementation::TerminalPaneContent>(content);
+            VERIFY_IS_TRUE(pane->RunMacro(L"$sleep 0.05\nnever").empty());
+            content.GetTermControl().SetReadOnly(true);
+            content.GetTermControl().SetReadOnly(false);
+            done->ResetEvent();
+            VERIFY_IS_TRUE(pane->RunMacro(L"$sleep 0.15\nafter").empty());
+        });
+        VERIFY_IS_TRUE(done->wait(5000));
+        TestOnUIThread([&]() {
+            VERIFY_ARE_EQUAL(L"before^Mafterafter", *output);
+        });
+    }
+
+    void TabTests::MacroShortcut()
+    {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD_PROPERTIES()
+
+        auto page = _commonSetup();
+        TestOnUIThread([&]() {
+            const auto settings = CascadiaSettings::LoadDefaults();
+            settings.ExpandCommands();
+            const auto map = settings.ActionMap();
+            const auto launcher = map.GetActionByKeyChord({ true, true, false, false, 'M', 0 });
+            VERIFY_IS_NOT_NULL(launcher);
+            VERIFY_ARE_EQUAL(L"Terminal.OpenMacroMenu", launcher.ID());
+            VERIFY_IS_TRUE(launcher.ActionAndArgs().Action() == ShortcutAction::OpenMacroMenu);
+            const auto mark = map.GetActionByKeyChord({ true, false, true, false, 'M', 0 });
+            VERIFY_ARE_EQUAL(L"Terminal.ToggleMarkMode", mark.ID());
+
+            const auto palette = page->LoadCommandPalette();
+            palette.SetActionMap(map);
+            VERIFY_IS_TRUE(page->_actionDispatch->DoAction(launcher.ActionAndArgs()));
+            VERIFY_IS_TRUE(palette.Visibility() == Visibility::Visible);
+            VERIFY_ARE_EQUAL(L"宏 / Macro", palette.ParentCommandName());
+            VERIFY_ARE_EQUAL(2u, palette.FilteredActions().Size());
+
+            const auto impl = winrt::get_self<winrt::TerminalApp::implementation::CommandPalette>(palette);
+            impl->_moveBackButtonClicked(nullptr, nullptr);
+            VERIFY_IS_TRUE(palette.ParentCommandName().empty());
+            uint32_t menuCount = 0;
+            for (const auto& entry : palette.FilteredActions())
+            {
+                if (entry.Item().Name() == L"宏 / Macro")
+                {
+                    ++menuCount;
+                    VERIFY_IS_FALSE(entry.Item().KeyChordText().empty());
+                }
+            }
+            VERIFY_ARE_EQUAL(1u, menuCount);
+            impl->_close();
+        });
+    }
+
+    void TabTests::MacroPaneIsolation()
+    {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD_PROPERTIES()
+
+        auto page = _commonSetup();
+        auto left = std::make_shared<std::wstring>();
+        auto right = std::make_shared<std::wstring>();
+        auto done = std::make_shared<wil::unique_event>();
+        done->create();
+        auto initialized = std::make_shared<wil::unique_event>();
+        initialized->create();
+        winrt::TerminalApp::TerminalPaneContent first{ nullptr }, second{ nullptr };
+        TestOnUIThread([&]() {
+            const auto tab = page->_GetFocusedTabImpl();
+            first = tab->GetActiveContent().as<winrt::TerminalApp::TerminalPaneContent>();
+            const auto split = page->_MakePane(nullptr, page->_GetFocusedTab(), nullptr);
+            second = split->GetLastFocusedContent().as<winrt::TerminalApp::TerminalPaneContent>();
+            second.GetTermControl().Initialized([initialized](auto&&, auto&&) { initialized->SetEvent(); });
+            page->_SplitPane(nullptr, SplitDirection::Right, 0.5f, split);
+        });
+        VERIFY_IS_TRUE(initialized->wait(5000));
+        TestOnUIThread([&]() {
+            const auto tab = page->_GetFocusedTabImpl();
+            VERIFY_ARE_EQUAL(2, tab->GetLeafPaneCount());
+            winrt::Microsoft::Terminal::TerminalConnection::EchoConnection a, b, replacement;
+            const auto appendLeft = [left](const winrt::array_view<const char16_t> data) {
+                left->append(data.begin(), data.end());
+            };
+            a.TerminalOutput(appendLeft);
+            replacement.TerminalOutput(appendLeft);
+            b.TerminalOutput([right, done](const winrt::array_view<const char16_t> data) {
+                right->append(data.begin(), data.end());
+                if (right->ends_with(L"done"))
+                {
+                    done->SetEvent();
+                }
+            });
+            first.GetTermControl().Connection(a);
+            second.GetTermControl().Connection(b);
+            tab->ToggleBroadcastInput();
+            using PaneContent = winrt::TerminalApp::implementation::TerminalPaneContent;
+            VERIFY_IS_TRUE(winrt::get_self<PaneContent>(first)->RunMacro(L"left\n$sleep 0.05\nnever").empty());
+            VERIFY_IS_TRUE(winrt::get_self<PaneContent>(second)->RunMacro(L"right\n$sleep 0.15\ndone").empty());
+            first.GetTermControl().Connection(replacement);
+        });
+        VERIFY_IS_TRUE(done->wait(5000));
+        TestOnUIThread([&]() {
+            VERIFY_ARE_EQUAL(L"left", *left);
+            VERIFY_ARE_EQUAL(L"rightdone", *right);
+        });
+    }
+
+    void TabTests::MacroSettingsNavigation()
+    {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD_PROPERTIES()
+
+        auto terminal = _commonSetup();
+        TestOnUIThread([&]() {
+            try
+            {
+                // TestHostApp does not load TerminalApp's application resources.
+                winrt::Microsoft::UI::Xaml::Controls::XamlControlsResources resources;
+                resources.ControlsResourcesVersion(winrt::Microsoft::UI::Xaml::Controls::ControlsResourcesVersion::Version2);
+                Application::Current().Resources().MergedDictionaries().Append(resources);
+                namespace editor = winrt::Microsoft::Terminal::Settings::Editor;
+                ActionEventArgs newMacro{};
+                terminal->_HandleNewMacro(nullptr, newMacro);
+                const auto tab = terminal->_GetTabImpl(terminal->_settingsTab);
+                const auto page = tab->GetActiveContent().GetRoot().as<editor::MainPage>();
+                VERIFY_ARE_EQUAL(L"宏", page.Breadcrumbs().GetAt(0).as<editor::Breadcrumb>().Label());
+                const auto frame = page.FindName(L"contentFrame").as<Frame>();
+                const auto create = frame.Content().as<editor::MacrosPage>();
+                VERIFY_IS_TRUE(create.FindName(L"EditorForm").as<StackPanel>().Visibility() == Visibility::Visible);
+                const auto script = create.FindName(L"ScriptBox").as<TextBox>();
+                VERIFY_IS_TRUE(script.AcceptsReturn());
+                VERIFY_IS_FALSE(create.ApplyPendingEdit());
+                create.FindName(L"NameBox").as<TextBox>().Text(L"登录");
+                script.Text(L"root\r$bad");
+                VERIFY_IS_FALSE(create.ApplyPendingEdit());
+                const auto error = create.FindName(L"ValidationError").as<TextBlock>().Text();
+                VERIFY_IS_TRUE(std::wstring_view{ error }.starts_with(L"第 2 行"));
+                script.Text(L"root\r$return\r$sleep 0.5\r$$return");
+                VERIFY_IS_TRUE(create.ApplyPendingEdit());
+                ActionEventArgs manageMacros{};
+                terminal->_HandleManageMacros(nullptr, manageMacros);
+                VERIFY_ARE_EQUAL(L"宏", page.Breadcrumbs().GetAt(0).as<editor::Breadcrumb>().Label());
+                const auto manage = frame.Content().as<editor::MacrosPage>();
+                VERIFY_IS_TRUE(manage.FindName(L"EditorForm").as<StackPanel>().Visibility() == Visibility::Collapsed);
+                const auto items = manage.FindName(L"MacroList").as<ItemsControl>().Items();
+                VERIFY_ARE_EQUAL(1u, items.Size());
+                VERIFY_ARE_EQUAL(L"登录", winrt::unbox_value<winrt::hstring>(items.GetAt(0)));
+                page.OpenMacros(true);
+                const auto duplicate = frame.Content().as<editor::MacrosPage>();
+                duplicate.FindName(L"NameBox").as<TextBox>().Text(L"登录");
+                duplicate.FindName(L"ScriptBox").as<TextBox>().Text(L"other");
+                VERIFY_IS_FALSE(duplicate.ApplyPendingEdit());
+            }
+            catch (const winrt::hresult_error& error)
+            {
+                Log::Error(error.message().c_str());
+                VERIFY_SUCCEEDED(error.code());
+            }
         });
     }
 

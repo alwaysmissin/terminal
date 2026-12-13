@@ -178,6 +178,9 @@
                 </muxc:NavigationViewItem.InfoBadge>
             </muxc:NavigationViewItem>
 
+            <muxc:NavigationViewItem x:Name="MacrosNavItem"
+                                     Content="宏"
+                                     Tag="Macros_Nav" />
             <muxc:NavigationViewItem x:Name="NewTabMenuNavItem"
                                      x:Uid="Nav_NewTabMenu"
                                      Tag="NewTabMenu_Nav" />

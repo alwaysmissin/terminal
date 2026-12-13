@@ -413,7 +413,7 @@ winrt::Windows::Foundation::Collections::IMapView<winrt::hstring, winrt::Microso
 void GlobalAppSettings::ExpandCommands(const winrt::Windows::Foundation::Collections::IVectorView<Model::Profile>& profiles,
                                        const winrt::Windows::Foundation::Collections::IMapView<winrt::hstring, Model::ColorScheme>& schemes)
 {
-    _actionMap->ExpandCommands(profiles, schemes);
+    _actionMap->ExpandCommands(profiles, schemes, Macros());
 }
 
 bool GlobalAppSettings::ShouldUsePersistedLayout() const

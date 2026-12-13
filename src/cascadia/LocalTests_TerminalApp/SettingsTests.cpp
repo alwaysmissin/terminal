@@ -191,7 +191,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(3u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(4u, expandedCommands.Size()); // Includes the macro submenu
 
         {
             auto command = expandedCommands.GetAt(0);
@@ -321,7 +321,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(3u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(4u, expandedCommands.Size()); // Includes the macro submenu
 
         {
             auto command = expandedCommands.GetAt(0);
@@ -456,7 +456,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(3u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(4u, expandedCommands.Size()); // Includes the macro submenu
 
         {
             auto command = expandedCommands.GetAt(0);
@@ -580,7 +580,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(1u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(2u, expandedCommands.Size()); // Includes the macro submenu
 
         auto rootCommand = expandedCommands.GetAt(0);
         VERIFY_IS_NOT_NULL(rootCommand);
@@ -675,7 +675,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(1u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(2u, expandedCommands.Size()); // Includes the macro submenu
 
         auto grandparentCommand = expandedCommands.GetAt(0);
         VERIFY_IS_NOT_NULL(grandparentCommand);
@@ -803,7 +803,7 @@ namespace TerminalAppLocalTests
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
 
-        VERIFY_ARE_EQUAL(3u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(4u, expandedCommands.Size()); // Includes the macro submenu
 
         const std::vector<std::wstring> profileNames{ L"profile0", L"profile1", L"profile2" };
         for (auto i = 0u; i < profileNames.size(); i++)
@@ -946,7 +946,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(1u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(2u, expandedCommands.Size()); // Includes the macro submenu
 
         auto rootCommand = expandedCommands.GetAt(0);
         VERIFY_IS_NOT_NULL(rootCommand);
@@ -1051,7 +1051,7 @@ namespace TerminalAppLocalTests
         _logCommands(expandedCommands);
 
         VERIFY_ARE_EQUAL(0u, settings.Warnings().Size());
-        VERIFY_ARE_EQUAL(1u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(2u, expandedCommands.Size()); // Includes the macro submenu
 
         auto rootCommand = expandedCommands.GetAt(0);
         VERIFY_IS_NOT_NULL(rootCommand);
@@ -1280,7 +1280,7 @@ namespace TerminalAppLocalTests
         const auto& expandedCommands{ settings.GlobalSettings().ActionMap().ExpandedCommands() };
         _logCommands(expandedCommands);
 
-        VERIFY_ARE_EQUAL(3u, expandedCommands.Size());
+        VERIFY_ARE_EQUAL(4u, expandedCommands.Size()); // Includes the macro submenu
 
         // Yes, this test is testing splitPane with profiles named after each
         // color scheme. These would obviously not work in real life, they're

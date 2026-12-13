@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "TerminalPaneContent.h"
+#include "../TerminalSettingsModel/MacroScript.h"
 
 #include <mmsystem.h>
 
@@ -67,11 +68,69 @@ namespace winrt::TerminalApp::implementation
     }
     void TerminalPaneContent::Close()
     {
+        CancelMacro();
         // We deliberately remove the event handlers before closing the control.
         // This is to prevent reentrancy issues, pointless callbacks, etc.
         _removeControlEvents();
 
         _control.Close();
+    }
+
+    // Own the script snapshot for the lifetime of the parsed string views.
+    // Do not retain the pane or look up the focused tab after a delay.
+    static IAsyncAction _runMacroAsync(const TermControl control,
+                                       const ITerminalConnection connection,
+                                       [[maybe_unused]] const hstring script,
+                                       const ::Microsoft::Terminal::Settings::Model::Macros::Script steps)
+    {
+        const auto dispatcher = control.Dispatcher();
+        const auto cancelled = co_await get_cancellation_token();
+        for (const auto& step : steps.Steps)
+        {
+            if (step.Text.empty())
+            {
+                co_await resume_after(step.Delay);
+                co_await wil::resume_foreground(dispatcher);
+                continue;
+            }
+            if (cancelled() || control.ReadOnly() || control.Connection() != connection || connection.State() != ConnectionState::Connected)
+            {
+                co_return;
+            }
+            control.WriteInputStringWithoutBroadcast(hstring{ step.Text }, WriteInputStringType::Raw);
+        }
+    }
+
+    hstring TerminalPaneContent::RunMacro(const hstring& script)
+    {
+        if (_runningMacro && _runningMacro.Status() == AsyncStatus::Started)
+        {
+            return L"此窗格已有宏正在运行。";
+        }
+        const auto connection = _control.Connection();
+        if (_control.ReadOnly() || !connection || connection.State() != ConnectionState::Connected)
+        {
+            return L"当前窗格只读或尚未连接。";
+        }
+        auto parsed = ::Microsoft::Terminal::Settings::Model::Macros::Parse(script);
+        if (parsed.ErrorLine)
+        {
+            return L"第 " + to_hstring(parsed.ErrorLine) + L" 行指令无效。请在设置中编辑此宏。";
+        }
+        if (parsed.Steps.empty())
+        {
+            return L"此宏没有可执行的步骤。";
+        }
+        _runningMacro = _runMacroAsync(_control, connection, script, std::move(parsed));
+        return {};
+    }
+
+    void TerminalPaneContent::CancelMacro()
+    {
+        if (auto running = std::exchange(_runningMacro, nullptr))
+        {
+            running.Cancel();
+        }
     }
 
     winrt::hstring TerminalPaneContent::Icon() const
@@ -164,6 +223,10 @@ namespace winrt::TerminalApp::implementation
     }
     void TerminalPaneContent::_controlReadOnlyChanged(const IInspectable&, const IInspectable&)
     {
+        if (ReadOnly())
+        {
+            CancelMacro();
+        }
         ReadOnlyChanged.raise(*this, nullptr);
     }
     void TerminalPaneContent::_controlFocusFollowMouseRequested(const IInspectable&, const IInspectable&)
@@ -209,6 +272,11 @@ namespace winrt::TerminalApp::implementation
         if (!strongThis)
         {
             co_return;
+        }
+
+        if (_control.ConnectionState() >= ConnectionState::Closing)
+        {
+            CancelMacro();
         }
 
         // It's possible that this event handler started being executed, scheduled

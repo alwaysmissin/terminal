@@ -23,6 +23,7 @@
 #include "SnippetsPaneContent.h"
 #include "TabRowControl.h"
 #include "TerminalSettingsCache.h"
+#include "TerminalPaneContent.h"
 
 #include "LaunchPositionRequest.g.cpp"
 #include "WindowListEntry.g.cpp"
@@ -1878,7 +1879,8 @@ namespace winrt::TerminalApp::implementation
         }
 
         if (_commandPaletteIs(Visibility::Visible) &&
-            cmd.ActionAndArgs().Action() != ShortcutAction::ToggleCommandPalette)
+            cmd.ActionAndArgs().Action() != ShortcutAction::ToggleCommandPalette &&
+            cmd.ActionAndArgs().Action() != ShortcutAction::OpenMacroMenu)
         {
             CommandPaletteElement().Visibility(Visibility::Collapsed);
         }
@@ -4040,6 +4042,7 @@ namespace winrt::TerminalApp::implementation
             // paste, mouse tracking, alternate buffer, kitty keyboard) that
             // would corrupt input/output for the new shell process.
             const auto& termControl = paneContent.GetTermControl();
+            get_self<TerminalPaneContent>(paneContent)->CancelMacro();
             termControl.HardResetWithoutErase();
             termControl.Connection(connection);
             connection.Start();
@@ -4670,6 +4673,15 @@ namespace winrt::TerminalApp::implementation
         });
 
         return *settingsContent;
+    }
+
+    void TerminalPage::_openMacroSettings(bool create)
+    {
+        OpenSettingsUI();
+        if (const auto content = _GetTabImpl(_settingsTab)->GetActiveContent())
+        {
+            content.GetRoot().as<Microsoft::Terminal::Settings::Editor::MainPage>().OpenMacros(create);
+        }
     }
 
     // Method Description:

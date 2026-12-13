@@ -9,6 +9,7 @@
 #include "Compatibility.h"
 #include "Extensions.h"
 #include "Actions.h"
+#include "MacrosPage.h"
 #include "ProfileViewModel.h"
 #include "GlobalAppearance.h"
 #include "GlobalAppearanceViewModel.h"
@@ -590,6 +591,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                     _actionsVM.CurrentPage(ActionsSubPage::Base);
                 }
             }
+            else if (*clickedItemTag == macrosTag)
+            {
+                contentFrame().Navigate(xaml_typename<Editor::MacrosPage>(), winrt::make<NavigateToPageArgs>(_settingsClone.GlobalSettings(), *this, elementToFocus));
+                _breadcrumbs.Append(winrt::make<Breadcrumb>(vm, L"宏", BreadcrumbSubPage::None));
+            }
             else if (*clickedItemTag == newTabMenuTag)
             {
                 if (_newTabMenuPageVM.CurrentFolder())
@@ -823,8 +829,21 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    void MainPage::OpenMacros(bool create)
+    {
+        SettingsMainPage_ScrollViewer().ScrollToVerticalOffset(0);
+        _Navigate(box_value(macrosTag), BreadcrumbSubPage::None, create ? L"NameBox" : L"");
+    }
+
     void MainPage::SaveButton_Click(const IInspectable& /*sender*/, const RoutedEventArgs& /*args*/)
     {
+        if (const auto page = contentFrame().Content().try_as<Editor::MacrosPage>())
+        {
+            if (!page.ApplyPendingEdit())
+            {
+                return;
+            }
+        }
         _settingsClone.LogSettingChanges(false);
         if (!_settingsClone.WriteSettingsToDisk())
         {
