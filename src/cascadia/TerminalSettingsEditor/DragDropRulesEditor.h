@@ -40,18 +40,23 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void MoveUp_Click(const Windows::Foundation::IInspectable&, const Windows::UI::Xaml::RoutedEventArgs&);
         void MoveDown_Click(const Windows::Foundation::IInspectable&, const Windows::UI::Xaml::RoutedEventArgs&);
         void InsertTemplate_Click(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::RoutedEventArgs&);
-        void RuleDialog_PrimaryButtonClick(const Windows::UI::Xaml::Controls::ContentDialog&,
-                                           const Windows::UI::Xaml::Controls::ContentDialogButtonClickEventArgs& args);
+        void Apply_Click(const Windows::Foundation::IInspectable&, const Windows::UI::Xaml::RoutedEventArgs&);
+        void Cancel_Click(const Windows::Foundation::IInspectable&, const Windows::UI::Xaml::RoutedEventArgs&);
 
     private:
         RuleList _rules{ nullptr };
+        int32_t _editIndex{ -1 };
+        hstring _originalPatternText;
+        hstring _originalReplacementText;
         winrt::event<RulesChangedHandler> _rulesChanged;
 
         std::vector<Control::DragDropRule> _copyRules() const;
         void _updateButtons();
         void _commitRules(std::vector<Control::DragDropRule> rules, int32_t selectedIndex);
         void _moveRule(int32_t offset);
-        safe_void_coroutine _editRule(int32_t index);
+        void _editRule(int32_t index);
+        void _closeForm();
+        bool _validateRule();
     };
 }
 

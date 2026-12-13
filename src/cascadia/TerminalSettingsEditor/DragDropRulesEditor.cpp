@@ -59,6 +59,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     DragDropRulesEditor::DragDropRulesEditor()
     {
         InitializeComponent();
+        ApplyButton().Content(box_value(RS_(L"DragDropRules_Dialog/PrimaryButtonText")));
+        CancelButton().Content(box_value(RS_(L"DragDropRules_Dialog/CloseButtonText")));
     }
 
     DragDropRulesEditor::RuleList DragDropRulesEditor::Rules() const
@@ -73,6 +75,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             return;
         }
 
+        // A profile reset or settings reload invalidates the row being edited.
+        if (RuleForm().Visibility() == Visibility::Visible)
+        {
+            _closeForm();
+        }
         _rules = rules;
         std::vector<IInspectable> rows;
         if (_rules)
@@ -184,11 +191,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
-    safe_void_coroutine DragDropRulesEditor::_editRule(const int32_t index)
+    void DragDropRulesEditor::_editRule(const int32_t index)
     {
-        const auto strong = get_strong();
-        const auto original = _rules;
-        auto rule = index < 0 ? Control::DragDropRule{} : original.GetAt(static_cast<uint32_t>(index));
+        _editIndex = index;
+        const auto rule = index < 0 ? Control::DragDropRule{} : _rules.GetAt(static_cast<uint32_t>(index));
         SourceBox().SelectedIndex(static_cast<int32_t>(rule.Source));
         PatternBox().Text(rule.Pattern);
         ReplacementBox().Text(rule.Replacement);
@@ -198,38 +204,55 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         // The text boxes can normalize line endings. Keep the original strings
         // when the corresponding field was left alone.
-        const auto originalPatternText = PatternBox().Text();
-        const auto originalReplacementText = ReplacementBox().Text();
-        // Keep the text boxes in the settings page's XAML tree. In a popup
-        // they can receive Backspace but miss character input in the XAML island.
-        if (co_await RuleDialog().ShowAsync(ContentDialogPlacement::InPlace) != ContentDialogResult::Primary || original != _rules)
+        _originalPatternText = PatternBox().Text();
+        _originalReplacementText = ReplacementBox().Text();
+        RuleCommands().IsEnabled(false);
+        RulesList().IsEnabled(false);
+        RuleForm().Visibility(Visibility::Visible);
+        PatternBox().Focus(FocusState::Programmatic);
+    }
+
+    void DragDropRulesEditor::_closeForm()
+    {
+        RuleForm().Visibility(Visibility::Collapsed);
+        RuleCommands().IsEnabled(true);
+        RulesList().IsEnabled(true);
+    }
+
+    void DragDropRulesEditor::Cancel_Click(const IInspectable&, const RoutedEventArgs&)
+    {
+        _closeForm();
+        (_editIndex < 0 ? AddButton() : EditButton()).Focus(FocusState::Programmatic);
+    }
+
+    void DragDropRulesEditor::Apply_Click(const IInspectable&, const RoutedEventArgs&)
+    {
+        if (!_validateRule())
         {
-            co_return;
+            return;
         }
 
+        auto rules = _copyRules();
+        if (_editIndex < 0)
+        {
+            _editIndex = gsl::narrow_cast<int32_t>(rules.size());
+            rules.emplace_back();
+        }
+        auto& rule = rules.at(_editIndex);
         rule.Source = static_cast<Control::DragDropRuleSource>(SourceBox().SelectedIndex());
         rule.Output = static_cast<Control::DragDropRuleOutput>(OutputBox().SelectedIndex());
-        if (const auto pattern = PatternBox().Text(); pattern != originalPatternText)
+        if (const auto pattern = PatternBox().Text(); pattern != _originalPatternText)
         {
             rule.Pattern = pattern;
         }
-        if (const auto replacement = ReplacementBox().Text(); replacement != originalReplacementText)
+        if (const auto replacement = ReplacementBox().Text(); replacement != _originalReplacementText)
         {
             rule.Replacement = replacement;
         }
 
-        auto rules = _copyRules();
-        auto selected = index;
-        if (index < 0)
-        {
-            selected = gsl::narrow_cast<int32_t>(rules.size());
-            rules.push_back(std::move(rule));
-        }
-        else
-        {
-            rules.at(index) = std::move(rule);
-        }
-        _commitRules(std::move(rules), selected);
+        _closeForm();
+        _commitRules(std::move(rules), _editIndex);
+        EditButton().Focus(FocusState::Programmatic);
     }
 
     void DragDropRulesEditor::InsertTemplate_Click(const IInspectable& sender, const RoutedEventArgs&)
@@ -244,7 +267,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         box.Select(start + gsl::narrow_cast<int32_t>(token.size()), 0);
     }
 
-    void DragDropRulesEditor::RuleDialog_PrimaryButtonClick(const ContentDialog&, const ContentDialogButtonClickEventArgs& args)
+    bool DragDropRulesEditor::_validateRule()
     {
         UErrorCode status = U_ZERO_ERROR;
         const auto pattern = til::ICU::CreateRegex(PatternBox().Text(), 0, &status);
@@ -257,9 +280,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         ReplacementError().Visibility(validReplacement ? Visibility::Collapsed : Visibility::Visible);
         if (!validPattern || !validReplacement)
         {
-            args.Cancel(true);
             const auto invalidField = validPattern ? ReplacementBox() : PatternBox();
             invalidField.Focus(FocusState::Programmatic);
+            return false;
         }
+        return true;
     }
 }
